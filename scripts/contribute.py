@@ -1,11 +1,14 @@
 """
 Daily contribution script.
-Picks a repo, reads its real files, asks a free open-source model (Groq by
-default, any OpenAI-compatible API works) for ONE small improvement as
-search/replace edits, validates it, then commits and pushes.
+Picks repos, reads real files, asks a free LLM for one meaningful improvement
+(search/replace edits), validates, then commits and pushes.
 
-Exits with an error when nothing could be committed, so a skipped day
-shows up as a red run instead of a silent green one.
+Providers tried in order:
+  1. Groq  (GROQ_API_KEY) — open-source models, very reliable free tier
+  2. Gemini / any OpenAI-compatible endpoint (LLM_API_KEY + optional LLM_URL/MODELS)
+
+COMMITS_PER_RUN different repos are committed per run.
+The workflow fires every 2 hours; MAX_COMMITS_PER_DAY caps the daily total.
 """
 
 import datetime
@@ -22,60 +25,89 @@ import urllib.error
 import urllib.request
 
 OWNER = "Aziz-ba"
-# Any OpenAI-compatible endpoint works. Default: Groq free tier (open-source models).
-# Override with LLM_URL and MODELS (comma-separated) env vars.
-DEFAULT_URL = "https://api.groq.com/openai/v1/chat/completions"
-DEFAULT_MODELS = [
+COMMITS_PER_RUN   = 2   # repos committed per run
+MAX_COMMITS_PER_DAY = 20  # safety cap across all runs
+
+_GROQ_URL    = "https://api.groq.com/openai/v1/chat/completions"
+_GROQ_MODELS = [
     "llama-3.3-70b-versatile",
-    "openai/gpt-oss-120b",
-    "qwen/qwen3-32b",
+    "llama-3.1-70b-versatile",
+    "mixtral-8x7b-32768",
+    "llama3-70b-8192",
 ]
-MAX_ATTEMPTS = 3
 
 REPOS = [
-    ("rest-api-nodejs",         "JavaScript/Node.js",  "Express REST API with JWT auth, SQLite, Jest tests, Swagger docs"),
-    ("imdb-rating-nlp",         "Python",              "NLP ML study: TF-IDF and DistilBERT models to predict IMDb ratings"),
-    ("fabric-movie-analytics",  "Python",              "Pandas medallion pipeline (Bronze/Silver/Gold) + Streamlit dashboard"),
-    ("web-scraper-js",          "JavaScript/Node.js",  "Web scraper with retries, backoff, CLI, Jest tests"),
-    ("iot-sensor-telemetry",    "Python/Docker",       "IoT full stack: MQTT + InfluxDB + Grafana + sensor simulator"),
-    ("r-data-analysis",         "R",                   "Statistical analysis report: regression, logistic, EDA"),
-    ("socioeconomic-ml",        "Python",              "RandomForest on 100k French socioeconomic data"),
-    ("london-boroughs-dataviz", "Python",              "Wikipedia scraper + Streamlit/Plotly map of London boroughs"),
-    ("lol-champion-analysis",   "Python",              "EDA on League of Legends champion stats"),
-    ("infrastructure-as-code",  "Terraform/HCL",       "AWS infra with Terraform, GitHub Actions CI, Makefile"),
-    ("cicd-jenkins-docker",     "Groovy/Docker",       "Jenkins + Docker + Kubernetes CI/CD pipeline for a Node app"),
+    # Core showcase repos
+    ("rest-api-nodejs",          "JavaScript/Node.js",  "Express REST API with JWT auth, SQLite, pagination, Jest tests, Swagger docs, Docker"),
+    ("imdb-rating-nlp",          "Python",              "NLP ML study: TF-IDF baseline and DistilBERT models to predict IMDb ratings, predict CLI"),
+    ("fabric-movie-analytics",   "Python",              "Pandas medallion pipeline Bronze/Silver/Gold + real insights + Streamlit dashboard"),
+    ("web-scraper-js",           "JavaScript/Node.js",  "Web scraper with retries, exponential backoff, CLI, Jest tests, two real examples"),
+    ("iot-sensor-telemetry",     "Python/Docker",       "IoT full stack: MQTT Mosquitto + InfluxDB + Grafana + sensor simulator, no hardware needed"),
+    ("socioeconomic-ml",         "Python",              "RandomForest on 100k French socioeconomic data, R2=0.683, feature importance chart"),
+    ("london-boroughs-dataviz",  "Python",              "Wikipedia scraper + matplotlib charts + Streamlit/Plotly OSM map of London boroughs"),
+    ("lol-champion-analysis",    "Python",              "EDA on League of Legends champion stats, win/pick rates by role, team composition"),
+    ("infrastructure-as-code",   "Terraform/HCL",       "AWS EC2 with Terraform for_each, GitHub Actions CI, Makefile, hardened security groups"),
+    ("cicd-jenkins-docker",      "Groovy/Docker",       "Jenkins declarative pipeline + Docker + Kubernetes rolling deploy for a Node app"),
+    # Data & analysis
+    ("data-lake-project",        "Python/SQL",          "Data lake with DuckDB local repro, Snowflake SQL, Streamlit dashboard, CSV export"),
+    ("covid-mortality-analysis", "Python",              "Analysis of COVID mortality vs smoking and age factors, matplotlib charts"),
+    ("movie-review-sentiment",   "Python",              "Sentiment analysis on movie reviews using transformers pipeline"),
+    ("r-data-analysis",          "R",                   "Statistical analysis report: regression, logistic classification, Ligue1 EDA in R Markdown"),
+    # Web & portfolio
+    ("cv",                       "HTML/CSS/JS",         "Creative animated portfolio/CV site: data-network canvas, typed role, scroll reveals, timeline"),
+    ("portfolio-website",        "HTML/CSS/JS",         "GitHub Pages responsive portfolio with project cards and skill badges"),
+    # DevOps & security
+    ("cybersecurity-labs",       "Python",              "Cryptography (Caesar, Vigenere, RSA, AES) and network analysis labs"),
+    # JavaScript apps
+    ("CRUDTD",                   "JavaScript/React",    "React CRUD todo app with localStorage default or json-server REST via env flag"),
+    # Profile
+    ("Aziz-ba",                  "Markdown",            "GitHub profile README: skills stack, categorized projects, stats widgets"),
+    # C#
+    ("csharp-console-app",       "C#",                  "C# .NET 8 console menu app with CRUD operations, 195-line real project"),
 ]
 
 IMPROVEMENT_TYPES = [
-    "Add one new test case covering an edge case or missing scenario",
-    "Improve error handling or input validation in an existing function",
-    "Add a docstring or comment explaining a non-obvious function",
-    "Improve a README section: a usage example or a clearer explanation of existing code",
-    "Fix a code smell: rename a confusing variable, remove dead code, simplify a condition",
-    "Improve a config file (.gitignore, CI workflow, Makefile, Dockerfile)",
+    "Add a meaningful new feature or extend existing functionality with real logic",
+    "Add comprehensive tests covering important edge cases and error scenarios",
+    "Improve error handling, input validation, and defensive programming",
+    "Add or significantly improve documentation: detailed README section, usage examples, or architecture notes",
+    "Refactor for clarity: better variable naming, reduced complexity, improved code structure",
+    "Improve DevOps setup: add or enhance CI workflow steps, Makefile targets, or Dockerfile layers",
+    "Add a new chart, analysis insight, or data visualization with real data from the project",
+    "Fix a real bug, remove dead code, or resolve a code smell found in the existing files",
+    "Add type hints, JSDoc annotations, or inline documentation for key functions",
+    "Improve the README with a concrete usage example, a comparison table, or a Key Findings section",
 ]
 
 PATTERNS = {
-    "JavaScript": ["README.md", "package.json", "src/*.js", "*.js", "tests/*.js", "test/*.js"],
-    "Python":     ["README.md", "requirements.txt", "src/*.py", "*.py", "tests/*.py"],
+    "JavaScript": ["README.md", "package.json", "src/*.js", "*.js", "tests/*.js", "test/*.js", ".github/workflows/*.yml"],
+    "Python":     ["README.md", "requirements.txt", "src/*.py", "*.py", "tests/*.py", "test_*.py"],
     "R":          ["README.md", "*.Rmd", "*.R"],
     "Terraform":  ["README.md", "*.tf", "Makefile", ".github/workflows/*.yml"],
     "Groovy":     ["README.md", "Jenkinsfile", "Dockerfile", "*.js", "k8s/*.yaml"],
+    "HTML":       ["README.md", "*.html", "*.css", "*.js"],
+    "Markdown":   ["README.md", "*.md"],
+    "C#":         ["README.md", "*.cs", "*.csproj"],
+    "SQL":        ["README.md", "*.py", "*.sql"],
 }
 
+
+# ---------------------------------------------------------------------------
+# File helpers
+# ---------------------------------------------------------------------------
 
 def run(cmd, cwd=None, check=True):
     return subprocess.run(cmd, cwd=cwd, check=check, capture_output=True, text=True)
 
 
-def read_file(path, max_lines=150):
+def read_file(path, max_lines=250):
     try:
         with open(path) as f:
             lines = f.readlines()
     except (OSError, UnicodeDecodeError):
         return None
     if len(lines) > max_lines:
-        lines = lines[:max_lines] + [f"... ({len(lines) - max_lines} more lines not shown) ...\n"]
+        lines = lines[:max_lines] + [f"... ({len(lines) - max_lines} more lines not shown)\n"]
     return "".join(lines)
 
 
@@ -84,7 +116,7 @@ def collect_context(repo_dir, lang):
     patterns = PATTERNS.get(key, ["README.md"])
     snippets, seen = [], set()
     for pat in patterns:
-        for path in sorted(glob.glob(os.path.join(repo_dir, pat)))[:3]:
+        for path in sorted(glob.glob(os.path.join(repo_dir, pat)))[:4]:
             rel = os.path.relpath(path, repo_dir)
             if rel in seen or os.path.isdir(path) or "node_modules" in rel:
                 continue
@@ -92,52 +124,57 @@ def collect_context(repo_dir, lang):
             if content:
                 seen.add(rel)
                 snippets.append(f"=== {rel} ===\n{content}")
-            if len(snippets) >= 7:
+            if len(snippets) >= 8:
                 return "\n\n".join(snippets), seen
     return "\n\n".join(snippets), seen
 
 
+# ---------------------------------------------------------------------------
+# LLM helpers
+# ---------------------------------------------------------------------------
+
 def build_prompt(repo_name, lang, description, context, improvement_type):
-    return f"""You are improving a real GitHub project with one small, genuinely useful change.
+    return f"""You are making a real, meaningful improvement to a developer's GitHub project.
 
 Project: {repo_name} ({lang})
 Description: {description}
-Suggested improvement type: {improvement_type}
+Task: {improvement_type}
 
-Current files:
+Current files (read carefully before writing):
 {context}
 
-Rules:
-- ONE small change, 3-40 lines, in ONE file shown above (or one new test file).
-- Only state facts you can see in the files above. Never invent metrics, timings,
-  data sources, versions, or behaviour the code does not have.
-- No placeholders, no TODOs, no mention of AI or automation.
-- Code must stay syntactically valid.
-- Each "search" string must be copied EXACTLY from the file, long enough to be unique.
-  For a new file, use an empty "search" and put the whole file in "replace".
+Requirements:
+- Make ONE focused but MEANINGFUL change: 5-80 lines, in ONE file shown above (or one new test/utility file).
+- The change must be genuinely useful — a real feature, real test, real fix, or real documentation.
+- Only state facts visible in the files above. Never invent metrics, timings, data sources, versions, or behavior.
+- No placeholders, no TODOs left unimplemented, no mention of AI or automation.
+- Code must be syntactically valid and consistent with the existing style.
+- Each "search" string must be copied EXACTLY from the file shown, long enough to be unique in that file.
+  For a brand-new file, use an empty "search" string and put the whole file content in "replace".
 
-Return ONLY this JSON, no markdown fences:
-{{"file_path": "path/from/repo/root", "edits": [{{"search": "...", "replace": "..."}}], "commit_message": "type: short conventional message"}}"""
+Return ONLY this JSON (no markdown fences, no extra text):
+{{"file_path": "path/from/repo/root", "edits": [{{"search": "...", "replace": "..."}}], "commit_message": "type: conventional commit message under 72 chars"}}"""
 
 
-def call_model(model, prompt, token):
-    url = os.environ.get("LLM_URL") or DEFAULT_URL
+def call_model(url, token, model, prompt):
     payload = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.2,
-        "max_tokens": 4000,
-        # Ask for a bare JSON answer; dropped below if the model rejects it.
+        "temperature": 0.3,
+        "max_tokens": 6000,
         "response_format": {"type": "json_object"},
     }
-    # Free tiers are often briefly overloaded: retry 500/503 with a pause.
     for wait in (15, 45, None):
-        req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": "daily-contribution-script",
-        })
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode(),
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": "daily-contribution-script",
+            },
+        )
         try:
             with urllib.request.urlopen(req, timeout=120) as resp:
                 status, body = resp.status, resp.read().decode("utf-8", "replace")
@@ -145,13 +182,14 @@ def call_model(model, prompt, token):
         except urllib.error.HTTPError as e:
             if e.code == 400 and "response_format" in payload:
                 payload.pop("response_format")
-                print(f"  {model}: no JSON mode, retrying without it")
                 continue
             if e.code in (500, 502, 503) and wait:
                 print(f"  {model}: HTTP {e.code}, retrying in {wait}s")
                 time.sleep(wait)
                 continue
-            raise ValueError(f"HTTP {e.code}: {' '.join(e.read().decode('utf-8', 'replace').split())[:400]}")
+            raise ValueError(
+                f"HTTP {e.code}: {' '.join(e.read().decode('utf-8', 'replace').split())[:400]}"
+            )
     try:
         content = json.loads(body)["choices"][0]["message"]["content"]
     except (json.JSONDecodeError, KeyError, IndexError, TypeError):
@@ -161,32 +199,65 @@ def call_model(model, prompt, token):
     return content
 
 
-def available_models(token):
-    """Ask the provider which chat models exist, so retired names don't break the run."""
-    url = (os.environ.get("LLM_URL") or DEFAULT_URL).rsplit("/chat/completions", 1)[0] + "/models"
-    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}",
-                                               "User-Agent": "daily-contribution-script"})
+def _list_models(url, token):
+    models_url = url.rsplit("/chat/completions", 1)[0] + "/models"
+    req = urllib.request.Request(
+        models_url,
+        headers={"Authorization": f"Bearer {token}", "User-Agent": "daily-contribution-script"},
+    )
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
             ids = [m["id"].removeprefix("models/") for m in json.load(resp).get("data", [])]
-    except (urllib.error.URLError, json.JSONDecodeError, KeyError, TypeError) as e:
-        print(f"Could not list models ({e}), using configured list as-is")
+    except Exception as e:
+        print(f"  Could not list models from {url} ({e})")
         return None
-    skip = ("embed", "image", "tts", "audio", "live", "vision", "guard", "whisper", "veo", "imagen", "omni", "preview")
+    skip = ("embed", "image", "tts", "audio", "live", "vision", "guard",
+            "whisper", "veo", "imagen", "omni", "preview")
     return [m for m in ids if not any(s in m.lower() for s in skip)]
 
 
-def pick_models(configured, available):
+def _pick_models(configured, available):
     if available is None:
         return configured
     chosen = [m for m in configured if m in available]
-    # Fallbacks: newest fast models first, then anything else that can chat.
-    extra = sorted((m for m in available if "flash" in m and "lite" not in m and m not in chosen), reverse=True)
-    return (chosen + extra)[:4] or available[:4]
+    extra = sorted(
+        (m for m in available
+         if ("flash" in m or "70b" in m or "versatile" in m or "32768" in m)
+         and "lite" not in m and m not in chosen),
+        reverse=True,
+    )
+    return (chosen + extra)[:6] or available[:6]
+
+
+def get_providers():
+    """Return ordered list of (url, token, models) for each available provider."""
+    result = []
+
+    groq_key = os.environ.get("GROQ_API_KEY")
+    if groq_key:
+        avail = _list_models(_GROQ_URL, groq_key)
+        models = _pick_models(_GROQ_MODELS, avail)
+        result.append((_GROQ_URL, groq_key, models))
+        print(f"Groq provider: {', '.join(models)}")
+
+    llm_key = os.environ.get("LLM_API_KEY")
+    if llm_key:
+        llm_url = os.environ.get("LLM_URL") or _GROQ_URL
+        configured = [m.strip() for m in os.environ.get("MODELS", "").split(",") if m.strip()]
+        if not configured:
+            configured = _GROQ_MODELS
+        avail = _list_models(llm_url, llm_key)
+        models = _pick_models(configured, avail)
+        result.append((llm_url, llm_key, models))
+        print(f"Secondary provider ({llm_url}): {', '.join(models)}")
+
+    if not result:
+        sys.exit("Missing LLM credentials: set GROQ_API_KEY and/or LLM_API_KEY")
+
+    return result
 
 
 def parse_json(raw):
-    # Drop reasoning blocks some models emit, then find the object with our keys.
     raw = re.sub(r"<(thought|think)>.*?</\1>", "", raw, flags=re.S)
     decoder = json.JSONDecoder()
     for i, ch in enumerate(raw):
@@ -200,6 +271,10 @@ def parse_json(raw):
             return obj
     raise ValueError(f"model answer has no usable JSON: {raw[:300]!r}")
 
+
+# ---------------------------------------------------------------------------
+# Edit / validate / commit
+# ---------------------------------------------------------------------------
 
 def apply_edits(repo_dir, result, allowed_files):
     rel = os.path.normpath(result["file_path"].lstrip("/"))
@@ -230,7 +305,7 @@ def validate(repo_dir, rel):
     full = os.path.join(repo_dir, rel)
     if rel.endswith(".py"):
         run([sys.executable, "-m", "py_compile", full])
-    elif rel.endswith(".js"):
+    elif rel.endswith(".js") and "node_modules" not in rel:
         run(["node", "--check", full])
         pkg = os.path.join(repo_dir, "package.json")
         if os.path.exists(pkg) and "test" in json.load(open(pkg)).get("scripts", {}):
@@ -238,15 +313,17 @@ def validate(repo_dir, rel):
             run(["npm", "test"], cwd=repo_dir)
     elif rel.endswith(".json"):
         json.load(open(full))
+    elif rel.endswith(".cs") and shutil.which("dotnet"):
+        run(["dotnet", "build", "--no-restore", "-v", "q"], cwd=repo_dir, check=False)
     elif rel.endswith(".tf") and shutil.which("terraform"):
-        # Same checks as the repo's own CI: auto-format, then fmt -check and validate.
         run(["terraform", "fmt", rel], cwd=repo_dir)
         run(["terraform", "fmt", "-check", "-recursive"], cwd=repo_dir)
         run(["terraform", "init", "-backend=false", "-input=false"], cwd=repo_dir)
         run(["terraform", "validate"], cwd=repo_dir)
         shutil.rmtree(os.path.join(repo_dir, ".terraform"), ignore_errors=True)
         lock = os.path.join(repo_dir, ".terraform.lock.hcl")
-        if run(["git", "ls-files", "--error-unmatch", ".terraform.lock.hcl"], cwd=repo_dir, check=False).returncode:
+        if run(["git", "ls-files", "--error-unmatch", ".terraform.lock.hcl"],
+               cwd=repo_dir, check=False).returncode:
             if os.path.exists(lock):
                 os.remove(lock)
 
@@ -259,33 +336,42 @@ def summary(line):
             f.write(line + "\n\n")
 
 
-def attempt(repo_name, lang, description, improvement_type, pat, token, models):
+def attempt(repo_name, lang, description, improvement_type, pat, providers):
     tmpdir = tempfile.mkdtemp()
     try:
-        run(["git", "clone", "--depth", "1", f"https://{pat}@github.com/{OWNER}/{repo_name}.git", tmpdir])
+        run(["git", "clone", "--depth", "1",
+             f"https://{pat}@github.com/{OWNER}/{repo_name}.git", tmpdir])
         context, allowed = collect_context(tmpdir, lang)
         if not context:
-            raise ValueError("no readable files")
+            raise ValueError("no readable files found")
         prompt = build_prompt(repo_name, lang, description, context, improvement_type)
 
         last_err = None
-        for model in models:
-            try:
-                result = parse_json(call_model(model, prompt, token))
-                rel = apply_edits(tmpdir, result, allowed)
-                validate(tmpdir, rel)
-                break
-            except (urllib.error.URLError, ValueError, KeyError, json.JSONDecodeError,
-                    subprocess.CalledProcessError, OSError) as e:
-                detail = getattr(e, "stderr", "") or ""
-                last_err = f"{model}: {e} {detail[-300:]}"
-                print(f"  rejected -> {last_err}")
-                run(["git", "checkout", "--", "."], cwd=tmpdir)
-                run(["git", "clean", "-fdq"], cwd=tmpdir)
-        else:
-            raise RuntimeError(last_err)
+        result = rel = used_model = None
 
-        run(["git", "config", "user.name", "Aziz BENAYED"], cwd=tmpdir)
+        for url, token, models in providers:
+            if result:
+                break
+            for model in models:
+                try:
+                    result = parse_json(call_model(url, token, model, prompt))
+                    rel = apply_edits(tmpdir, result, allowed)
+                    validate(tmpdir, rel)
+                    used_model = model
+                    break
+                except (urllib.error.URLError, ValueError, KeyError,
+                        json.JSONDecodeError, subprocess.CalledProcessError, OSError) as e:
+                    detail = getattr(e, "stderr", "") or ""
+                    last_err = f"{model}: {e} {detail[-300:]}"
+                    print(f"  rejected -> {last_err}")
+                    run(["git", "checkout", "--", "."], cwd=tmpdir)
+                    run(["git", "clean", "-fdq"], cwd=tmpdir)
+                    result = None
+
+        if not result or not rel:
+            raise RuntimeError(last_err or "all providers exhausted")
+
+        run(["git", "config", "user.name",  "Aziz BENAYED"], cwd=tmpdir)
         run(["git", "config", "user.email", "benayedaziz23@gmail.com"], cwd=tmpdir)
         run(["git", "add", rel], cwd=tmpdir)
         if not run(["git", "diff", "--cached", "--stat"], cwd=tmpdir).stdout.strip():
@@ -293,21 +379,28 @@ def attempt(repo_name, lang, description, improvement_type, pat, token, models):
         msg = result["commit_message"].strip().splitlines()[0][:72]
         run(["git", "commit", "-m", msg], cwd=tmpdir)
         diff = run(["git", "show", "--stat", "--format=", "HEAD"], cwd=tmpdir).stdout
+
         if os.environ.get("DRY_RUN") == "true":
-            full = run(["git", "show", "--format=", "HEAD"], cwd=tmpdir).stdout
-            summary(f"DRY RUN, not pushed: `{msg}` to **{repo_name}/{rel}** using `{model}`\n```diff\n{full}```")
+            full_diff = run(["git", "show", "--format=", "HEAD"], cwd=tmpdir).stdout
+            summary(f"DRY RUN (not pushed): `{msg}` → **{repo_name}/{rel}** via `{used_model}`"
+                    f"\n```diff\n{full_diff}```")
             return True
+
         run(["git", "push"], cwd=tmpdir)
-        summary(f"Pushed `{msg}` to **{repo_name}/{rel}** using `{model}`\n```\n{diff}```")
+        summary(f"Pushed `{msg}` → **{repo_name}/{rel}** via `{used_model}`\n```\n{diff}```")
         return True
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
+# ---------------------------------------------------------------------------
+# GitHub helpers
+# ---------------------------------------------------------------------------
+
 def commits_today(pat):
-    """Count Aziz's commits today (UTC) on default branches, i.e. what the graph shows."""
     today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-    url = f"https://api.github.com/search/commits?q=author:{OWNER}+committer-date:{today}&per_page=1"
+    url = (f"https://api.github.com/search/commits"
+           f"?q=author:{OWNER}+committer-date:{today}&per_page=1")
     req = urllib.request.Request(url, headers={
         "Authorization": f"Bearer {pat}",
         "Accept": "application/vnd.github+json",
@@ -316,72 +409,90 @@ def commits_today(pat):
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
             return json.load(resp).get("total_count", 0)
-    except (urllib.error.URLError, json.JSONDecodeError) as e:
+    except Exception as e:
         print(f"Could not check today's commits ({e}), contributing anyway")
         return 0
 
 
 def pat_days_left(pat):
-    """Days until GH_PAT expires (GitHub sends this as a response header), None if it never expires."""
-    req = urllib.request.Request("https://api.github.com/user", headers={
-        "Authorization": f"Bearer {pat}", "User-Agent": "daily-contribution-script"})
+    req = urllib.request.Request(
+        "https://api.github.com/user",
+        headers={"Authorization": f"Bearer {pat}", "User-Agent": "daily-contribution-script"},
+    )
     with urllib.request.urlopen(req, timeout=30) as resp:
         raw = resp.headers.get("github-authentication-token-expiration")
     if not raw:
         return None
-    # Format: "2026-12-31 23:59:59 UTC"
     expires = datetime.datetime.strptime(raw.replace(" UTC", ""), "%Y-%m-%d %H:%M:%S")
     return (expires - datetime.datetime.utcnow()).days
 
 
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
 def main():
     pat = os.environ.get("GH_PAT")
-    token = os.environ.get("LLM_API_KEY")
-    if not pat or not token:
-        sys.exit("Missing GH_PAT or LLM_API_KEY secret")
+    if not pat:
+        sys.exit("Missing GH_PAT secret")
 
     try:
         days = pat_days_left(pat)
     except urllib.error.HTTPError as e:
-        sys.exit(f"GH_PAT rejected by GitHub (HTTP {e.code}): it is expired or revoked, create a new one")
+        sys.exit(f"GH_PAT rejected (HTTP {e.code}): expired or revoked — create a new one")
     print(f"GH_PAT expires in: {'never' if days is None else f'{days} days'}")
-    # Fail the run (= email) two weeks ahead, but still contribute first.
     pat_warning = days is not None and days < 14
 
-    # Several runs are scheduled per day; only the first that succeeds commits.
-    # A manual run from the Actions tab always contributes.
+    # Safety cap: don't exceed MAX_COMMITS_PER_DAY
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
         done = commits_today(pat)
-        if done:
-            summary(f"Already {done} commit(s) today, nothing to do.")
+        if done >= MAX_COMMITS_PER_DAY:
+            summary(f"Already {done} commits today (cap={MAX_COMMITS_PER_DAY}), skipping.")
             if pat_warning:
-                sys.exit(f"GH_PAT expires in {days} days: renew it and run `gh secret set GH_PAT`")
+                sys.exit(f"GH_PAT expires in {days} days: renew it")
             return
-    models = [m.strip() for m in os.environ.get("MODELS", "").split(",") if m.strip()] or DEFAULT_MODELS
-    models = pick_models(models, available_models(token))
-    print(f"Models: {', '.join(models)}")
+        print(f"Today so far: {done} commit(s), targeting {COMMITS_PER_RUN} more this run.")
 
+    provs = get_providers()
+
+    # Spread across repos by time-of-day so each run hits different repos
     now = datetime.datetime.now(datetime.timezone.utc)
-    # Later retries in the same day start on different repos.
-    start = now.timetuple().tm_yday + (now.hour // 4) * MAX_ATTEMPTS
-    # Manual runs can target one repo (REPO input), e.g. to test it.
+    start = now.timetuple().tm_yday * 10 + now.hour * 3
+
+    # Allow targeting a specific repo for manual/dry-run testing
     pinned = os.environ.get("REPO")
     if pinned:
-        start = next(i for i, r in enumerate(REPOS) if r[0] == pinned)
-    for i in range(MAX_ATTEMPTS):
-        repo_name, lang, description = REPOS[(start + i) % len(REPOS)]
+        start = next((i for i, r in enumerate(REPOS) if r[0] == pinned), start)
+
+    commits_made = 0
+    attempted: set = set()
+    i = 0
+
+    while commits_made < COMMITS_PER_RUN and i < len(REPOS):
+        idx = (start + i) % len(REPOS)
+        repo_name, lang, description = REPOS[idx]
         improvement_type = IMPROVEMENT_TYPES[(start + i) % len(IMPROVEMENT_TYPES)]
-        print(f"Attempt {i + 1}: {repo_name} | {improvement_type}")
+        i += 1
+
+        if repo_name in attempted:
+            continue
+        attempted.add(repo_name)
+
+        print(f"\n--- {repo_name} ({commits_made}/{COMMITS_PER_RUN} done) | {improvement_type} ---")
         try:
-            if attempt(repo_name, lang, description, improvement_type, pat, token, models):
-                if pat_warning:
-                    sys.exit(f"Contributed, but GH_PAT expires in {days} days: renew it and run `gh secret set GH_PAT`")
-                return
+            if attempt(repo_name, lang, description, improvement_type, pat, provs):
+                commits_made += 1
         except Exception as e:
             print(f"  failed: {e}")
 
-    summary("No contribution pushed today: every attempt was rejected.")
-    sys.exit(1)
+    if commits_made == 0:
+        summary("No contribution pushed this run: every attempt was rejected.")
+        sys.exit(1)
+
+    if pat_warning:
+        sys.exit(f"Contributed {commits_made} commit(s), but GH_PAT expires in {days} days: renew it")
+
+    summary(f"Run complete: {commits_made} commit(s) pushed.")
 
 
 if __name__ == "__main__":

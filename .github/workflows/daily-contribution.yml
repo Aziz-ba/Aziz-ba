@@ -1,22 +1,16 @@
 name: Daily Contribution
 
 on:
-  # Several tries per day (UTC). Each run exits early if a commit already
-  # exists today, so only the first successful one contributes.
   schedule:
-    - cron: "0 7 * * *"    # 9am Paris (CEST)
-    - cron: "0 11 * * *"   # 1pm
-    - cron: "0 15 * * *"   # 5pm
-    - cron: "0 19 * * *"   # 9pm
-    - cron: "30 21 * * *"  # 11:30pm, last chance before midnight UTC
-  workflow_dispatch:        # manual trigger from GitHub UI or phone
+    - cron: "0 */2 * * *"   # every 2 hours = 12 runs/day, 2 commits/run = up to 24/day
+  workflow_dispatch:
     inputs:
       dry_run:
         description: "Test only: show the change, do not push"
         type: boolean
         default: false
       repo:
-        description: "Optional: start with this repo (e.g. infrastructure-as-code)"
+        description: "Optional: target a specific repo (e.g. socioeconomic-ml)"
         type: string
         default: ""
 
@@ -40,10 +34,11 @@ jobs:
 
       - name: Run daily contribution
         env:
-          GH_PAT: ${{ secrets.GH_PAT }}
-          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}   # free key (Gemini: aistudio.google.com/apikey)
-          LLM_URL: ${{ vars.LLM_URL }}               # optional: other OpenAI-compatible API
-          MODELS: ${{ vars.MODELS }}
-          DRY_RUN: ${{ inputs.dry_run }}
-          REPO: ${{ inputs.repo }}
+          GH_PAT:       ${{ secrets.GH_PAT }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}   # free at console.groq.com — primary provider
+          LLM_API_KEY:  ${{ secrets.LLM_API_KEY }}    # Gemini key — secondary provider
+          LLM_URL:      ${{ vars.LLM_URL }}
+          MODELS:       ${{ vars.MODELS }}
+          DRY_RUN:      ${{ inputs.dry_run }}
+          REPO:         ${{ inputs.repo }}
         run: python scripts/contribute.py
