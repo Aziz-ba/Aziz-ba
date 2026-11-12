@@ -66,6 +66,7 @@ REPOS = [
     ("csharp-console-app",       "C#",                  "C# .NET 8 console menu app with CRUD operations, 195-line real project"),
 ]
 
+# Generic fallback — used when a repo has no specific roadmap entry
 IMPROVEMENT_TYPES = [
     "Add a meaningful new feature or extend existing functionality with real logic",
     "Add comprehensive tests covering important edge cases and error scenarios",
@@ -78,6 +79,241 @@ IMPROVEMENT_TYPES = [
     "Add type hints, JSDoc annotations, or inline documentation for key functions",
     "Improve the README with a concrete usage example, a comparison table, or a Key Findings section",
 ]
+
+# Per-repo vision: the real-world project each study repo should grow into.
+# Included verbatim in the LLM prompt so Gemini knows the bigger picture.
+VISIONS = {
+    "rest-api-nodejs":
+        "a production-ready REST API starter kit: rate limiting, structured logging, health endpoint, "
+        "RFC 7807 error format, OpenAPI spec, security headers, and full integration-test suite",
+    "imdb-rating-nlp":
+        "an end-to-end reproducible ML benchmark: cross-validated model comparison table (MAE/RMSE/R²), "
+        "SHAP feature importance, learning curves, and a FastAPI /predict inference endpoint",
+    "fabric-movie-analytics":
+        "a locally reproducible medallion pipeline: data quality checks at each layer, "
+        "genre-trend analysis, a Streamlit dashboard with drill-down filters, and a Makefile pipeline",
+    "web-scraper-js":
+        "a reusable scraper library: two real-world target examples, configurable throttling, "
+        "CSV export, JSDoc API reference, robots.txt compliance check, and proxy support",
+    "iot-sensor-telemetry":
+        "a production IoT stack running fully in Docker: pre-configured Grafana dashboard JSON, "
+        "realistic anomaly/drift patterns in the simulator, threshold alerting, and an architecture diagram",
+    "socioeconomic-ml":
+        "a rigorous ML experiment: 5-fold cross-validation, model comparison table, SHAP explainability, "
+        "sklearn Pipeline with preprocessing, joblib persistence, and a model card in the README",
+    "london-boroughs-dataviz":
+        "an interactive data story: Plotly choropleth map, additional data dimensions (crime/housing), "
+        "a data refresh pipeline, and a Key Findings narrative section",
+    "lol-champion-analysis":
+        "an interactive analysis platform: radar charts per champion, tier-list generator, "
+        "win/pick/ban composite scoring, champion synergy matrix, and a Key Findings section",
+    "infrastructure-as-code":
+        "a real IaC reference architecture: dynamic AMI lookup, variable validation, security scanning "
+        "(tfsec/checkov), cost estimate in README, multi-env tfvars, and a destroy workflow",
+    "cicd-jenkins-docker":
+        "a realistic CI/CD reference: post-deploy smoke test, rollback on failure, "
+        "stage timeouts, Kubernetes resource limits, and a full pipeline-flow diagram in the README",
+    "data-lake-project":
+        "a locally reproducible data lake demo: DuckDB local mode substituting for Snowflake, "
+        "data quality assertions, Makefile stages, star schema diagram, and a time-series Streamlit chart",
+    "covid-mortality-analysis":
+        "a rigorous statistical analysis: Pearson/Spearman tests with p-values and CIs, "
+        "per-continent breakdowns, interactive Plotly choropleth, multivariate regression, and outlier analysis",
+    "movie-review-sentiment":
+        "an end-to-end NLP pipeline: FastAPI /analyze endpoint, batch CSV export, "
+        "sentiment-over-time chart, summary statistics (% positive/negative), and a Dockerfile",
+    "r-data-analysis":
+        "a reproducible statistical report: rendered HTML from R Markdown, additional tests "
+        "(ANOVA, chi-squared), data dictionary, and step-by-step reproducibility instructions",
+    "cv":
+        "a fully polished personal brand site: dark/light toggle with localStorage, "
+        "Open Graph meta tags, print CSS for PDF export, keyboard accessibility, and copy-email button",
+    "portfolio-website":
+        "a professional portfolio: tag-based project filtering, Open Graph meta tags, "
+        "live-demo + source dual links per card, and a sitemap.xml",
+    "cybersecurity-labs":
+        "a hands-on security learning platform: chi-squared English detection for cipher cracking, "
+        "password entropy calculator, LSB steganography lab, and structured lab guide with learning objectives",
+    "CRUDTD":
+        "a full-featured CRUD app: client-side search/filter, column sorting, form validation "
+        "with error messages, loading skeleton, delete confirmation dialog, and error boundary component",
+    "Aziz-ba":
+        "an impressive GitHub profile: 'What I'm building' section, skills organized by category, "
+        "current streak widget, and a 'Learning in public' log entry",
+    "csharp-console-app":
+        "a well-structured .NET showcase: xUnit tests, input validation, help command, "
+        "structured exception handling, and a Spectre.Console-style welcome banner",
+}
+
+# Per-repo concrete task lists — specific steps toward the VISION above.
+# Each task is actionable in a single file and meaningful on its own.
+ROADMAP = {
+    "rest-api-nodejs": [
+        "Add express-rate-limit middleware to app.js with per-route window and max configuration",
+        "Add morgan HTTP request logging with a custom token for a unique X-Request-Id header",
+        "Add a /health GET endpoint that checks database connectivity and returns {status, db, uptime}",
+        "Add Helmet.js security headers middleware and document the headers it sets in the README",
+        "Add express-validator input validation to the POST /users and POST /posts routes",
+        "Add an error-handler middleware that maps known error types to RFC 7807 Problem Details JSON",
+        "Add a comprehensive README section with curl examples for every endpoint including auth",
+        "Add Jest integration tests for the full user lifecycle: register → login → CRUD → delete",
+    ],
+    "imdb-rating-nlp": [
+        "Add 5-fold cross-validation to the TF-IDF/Ridge pipeline and print mean ± std MAE and R²",
+        "Add a model comparison table to README: TF-IDF/Ridge vs USE vs DistilBERT with MAE, RMSE, R²",
+        "Add SHAP summary plot for the TF-IDF/Ridge model showing top-20 predictive n-grams",
+        "Add learning curves (train vs validation MAE per epoch) for the DistilBERT fine-tuning",
+        "Add a FastAPI /predict endpoint that loads the saved TF-IDF model and returns a predicted rating",
+        "Add error analysis: print the 10 worst predictions with actual rating, predicted rating, and review snippet",
+        "Add pinned requirements.txt with exact versions and a 'Reproduce' section in the README",
+    ],
+    "fabric-movie-analytics": [
+        "Add data quality checks between Bronze and Silver: null %, duplicate rows, schema drift alerts printed to console",
+        "Add a genre-decade pivot table: average rating and count by genre for each decade in the Gold layer",
+        "Add an end-to-end test script using a 50-row sample CSV that runs the full pipeline with no cloud dependencies",
+        "Add a Key Findings section to README with 5 concrete insights derived from the data",
+        "Add a Makefile with targets: bronze, silver, gold, dashboard, test, clean",
+        "Add a Streamlit bar chart showing top-10 genres by average rating with error bars",
+    ],
+    "web-scraper-js": [
+        "Add a second real example scraper targeting Books to Scrape (books.toscrape.com) that extracts title, price, rating",
+        "Add configurable throttling: MIN_DELAY_MS and MAX_DELAY_MS env vars with jittered sleep between requests",
+        "Add a CSV export helper using fast-csv or a manual implementation that takes an array of objects and a filename",
+        "Add a robots.txt fetcher that warns (but does not block) when the target path is disallowed",
+        "Add JSDoc @param/@returns annotations to all public Scraper class methods",
+        "Add a --format flag to the CLI: --format json (default) or --format csv",
+    ],
+    "iot-sensor-telemetry": [
+        "Add a Grafana provisioning JSON file (dashboards/telemetry.json) with temperature and humidity panels pre-configured",
+        "Add realistic sensor drift to the simulator: temperature drifts ±0.3°C per 10 readings with occasional spikes",
+        "Add an InfluxDB task (Flux script) in a tasks/ folder that alerts when temperature exceeds 35°C for 3+ readings",
+        "Add an ASCII architecture diagram to the README showing ESP32 → MQTT → InfluxDB → Grafana flow",
+        "Add healthcheck entries to docker-compose.yml for the MQTT broker and InfluxDB services",
+        "Add a docker-compose.override.yml with the sensor simulator service for local development",
+    ],
+    "socioeconomic-ml": [
+        "Add 5-fold StratifiedKFold cross-validation to the RandomForest model and print mean ± std for R², MAE, RMSE",
+        "Add a linear regression baseline model and print a comparison table: LinearRegression vs RandomForest",
+        "Add SHAP summary plot (bar chart of mean |SHAP| values) for the top-15 features using matplotlib fallback if shap is unavailable",
+        "Add sklearn Pipeline with ColumnTransformer: StandardScaler for numerical, OneHotEncoder for categorical features",
+        "Add joblib model persistence: save the trained pipeline to models/rf_pipeline.joblib and add load/predict CLI command",
+        "Add a data distribution section to the README with a histogram of the target variable and class balance table",
+        "Add hyperparameter grid search (GridSearchCV) for n_estimators and max_depth with results printed to console",
+    ],
+    "london-boroughs-dataviz": [
+        "Add an interactive Plotly scatter plot: borough population vs area, sized by density, colored by region",
+        "Add a Key Findings section to the README with 5 specific insights from the borough data",
+        "Add a borough ranking table sorted by a composite liveability score derived from available metrics",
+        "Add a Streamlit sidebar with checkboxes to select which boroughs to highlight on the map",
+        "Add a data refresh script that re-scrapes the Wikipedia table and saves to CSV",
+        "Add descriptive statistics (mean, median, std) for each numeric column printed at startup",
+    ],
+    "lol-champion-analysis": [
+        "Add a champion tier list function that scores each champion by composite (win_rate × 0.5 + pick_rate × 0.3 + 1/ban_rate × 0.2) and prints S/A/B/C/D tiers",
+        "Add radar charts for 6 champion stat dimensions (attack, defense, magic, difficulty, mobility, utility) using matplotlib",
+        "Add a Plotly interactive scatter: win rate vs pick rate, colored by role, sized by ban rate — save as HTML",
+        "Add a champion synergy section: for each pair of roles, show the highest win-rate two-champion combination",
+        "Add a Key Findings section to README with 5 specific statistical insights from the analysis",
+        "Add a data freshness header to the README noting which patch the dataset reflects and how to update it",
+    ],
+    "infrastructure-as-code": [
+        "Add a data source block for the latest Amazon Linux 2023 AMI using aws_ami data source with dynamic owner filter",
+        "Add variable validation blocks: CIDR range must be valid, instance_type must be in an allowed list",
+        "Add a comprehensive outputs.tf file: instance public IPs, DNS names, security group IDs, VPC ID",
+        "Add a .tfsec.yml config file with severity thresholds and a tfsec scan step to the GitHub Actions workflow",
+        "Add dev.tfvars and prod.tfvars example files with sensible defaults and a 'Multi-environment usage' README section",
+        "Add estimated monthly cost comment in README (default t2.micro = ~$8.50/month in eu-west-1)",
+        "Add a destroy job to the GitHub Actions workflow triggered manually via workflow_dispatch",
+    ],
+    "cicd-jenkins-docker": [
+        "Add a 'Smoke Test' stage after deployment that runs curl against the /health endpoint and fails the pipeline if it returns non-200",
+        "Add a rollback step in a post { failure } block that runs kubectl rollout undo deployment/app",
+        "Add timeout(time: 5, unit: 'MINUTES') to each stage in the Jenkinsfile",
+        "Add resource limits to the Kubernetes deployment manifest: requests cpu:100m/memory:128Mi, limits cpu:200m/memory:256Mi",
+        "Add a full pipeline-flow section to the README with an ASCII diagram showing each stage and its exit conditions",
+        "Add a withCredentials block for a SLACK_WEBHOOK env var and a sh step that posts pass/fail notification",
+    ],
+    "data-lake-project": [
+        "Add a local DuckDB mode: when SNOWFLAKE_ACCOUNT env var is not set, run all SQL queries against a local DuckDB file",
+        "Add data quality assertion functions: assert_no_nulls(df, cols), assert_no_duplicates(df, key), assert_row_count(df, min_rows)",
+        "Add a Makefile with targets: ingest, transform, load, dashboard, test",
+        "Add an ASCII star schema diagram to the README showing fact_sales with dimension tables and foreign keys",
+        "Add a Streamlit line chart showing row counts by ingestion date to track pipeline health over time",
+        "Add a sample data generator script (generate_sample_data.py) that creates 1000 realistic CSV rows for local testing",
+    ],
+    "covid-mortality-analysis": [
+        "Add Pearson and Spearman correlation tests with p-values and 95% confidence intervals for smoking vs mortality",
+        "Add a per-continent breakdown: plot smoking vs mortality correlation coefficient for each continent separately",
+        "Add an interactive Plotly choropleth world map of COVID mortality rates with hover country details",
+        "Add a multivariate OLS regression controlling for both age_median and smoking_rate simultaneously using statsmodels",
+        "Add outlier detection: identify the 5 countries that deviate most from the smoking-mortality trend and explain them in the README",
+        "Add a methodology section to the README: data sources, date range, exclusion criteria, and known limitations",
+    ],
+    "movie-review-sentiment": [
+        "Add a FastAPI /analyze POST endpoint that accepts {text: str} and returns {sentiment, confidence, label}",
+        "Add a batch processing script that reads scraped reviews CSV and appends a sentiment column, saving to reviews_analyzed.csv",
+        "Add a sentiment distribution bar chart: show % positive / negative / neutral across all analyzed reviews",
+        "Add proper retry and timeout handling to the Selenium scraper with configurable MAX_RETRIES and TIMEOUT_SECONDS",
+        "Add a summary statistics function: total reviews, avg sentiment score, most common sentiment, top-10 most positive/negative",
+        "Add a Dockerfile for the FastAPI service with multi-stage build: install dependencies then copy app",
+    ],
+    "r-data-analysis": [
+        "Add an ANOVA test comparing Ligue 1 goal-scoring across different team tiers with post-hoc Tukey HSD",
+        "Add a chi-squared test for independence between two categorical variables in the dataset",
+        "Add a data dictionary table to the README listing each column, its type, range, and meaning",
+        "Add reproducibility instructions: R version, renv::restore() command, and sessionInfo() output in README",
+        "Add a residual diagnostic plot section to the regression analysis (Q-Q plot, residuals vs fitted)",
+        "Add knitr::kable() formatted tables for the main regression summary output in the R Markdown",
+    ],
+    "cv": [
+        "Add a dark/light mode toggle button with localStorage persistence and smooth CSS transition",
+        "Add Open Graph meta tags (og:title, og:description, og:image, og:url) for LinkedIn and Twitter sharing",
+        "Add a @media print CSS section that hides nav, animations, and canvas for clean PDF output",
+        "Add keyboard navigation support: visible :focus-visible outline on all interactive elements",
+        "Add a copy-email button that uses the Clipboard API and shows a 'Copied!' tooltip for 2 seconds",
+        "Add IntersectionObserver-based active section highlighting in the navigation bar",
+    ],
+    "portfolio-website": [
+        "Add tag-based project filtering: clicking a technology tag shows only matching project cards",
+        "Add Open Graph meta tags (og:title, og:description, og:image) and a canonical URL link tag",
+        "Add a dual-link component on each project card: 'View source' (GitHub) and 'Live demo' buttons side by side",
+        "Add a skeleton loading animation (CSS shimmer) shown while project cards load",
+        "Add a sitemap.xml file and a robots.txt with Sitemap reference",
+        "Add smooth scroll-to-top button that appears after scrolling past the fold",
+    ],
+    "cybersecurity-labs": [
+        "Add a chi-squared English language detector that scores plaintext candidates and automatically identifies the correct Caesar shift",
+        "Add a password entropy calculator that rates strength (bits of entropy) and time-to-crack estimate at 1B guesses/sec",
+        "Add a frequency analysis visualizer that plots letter frequency of ciphertext vs expected English frequency using matplotlib",
+        "Add a Vigenere cipher key-length detector using the Kasiski test and Index of Coincidence",
+        "Add an LSB steganography lab: hide_message(image_path, message) and extract_message(image_path) using PIL/Pillow",
+        "Add a structured lab guide in README: learning objectives, expected output, and hints for each lab exercise",
+    ],
+    "CRUDTD": [
+        "Add client-side search: a text input that filters the student table in real time by name or email",
+        "Add column sorting: clicking a column header cycles through ascending → descending → unsorted states",
+        "Add form validation with error messages: required fields highlighted in red, email format check, min-length for name",
+        "Add a loading skeleton component shown while the initial data fetch is in progress",
+        "Add a confirmation dialog (using window.confirm or a custom modal) before deleting a student record",
+        "Add an error boundary component that catches render errors and shows a user-friendly fallback UI",
+    ],
+    "csharp-console-app": [
+        "Add xUnit unit tests covering each operation: palindrome edge cases (empty, single char, spaces), multiplication table dimensions",
+        "Add input validation with descriptive error messages: reject empty strings, non-positive numbers, and excessively long inputs",
+        "Add a 'help' menu option that lists all available operations with a one-line description of each",
+        "Add structured exception handling: catch specific exception types (FormatException, OverflowException) with user-friendly messages",
+        "Add Console.ForegroundColor welcome banner with the app name displayed in ASCII block letters using Console.Write",
+        "Add a command history feature: store the last 5 operations and add a 'History' menu item that replays one",
+    ],
+    "Aziz-ba": [
+        "Add a 'What I'm building' section listing the 3 most active projects with one-line descriptions and repo links",
+        "Add a skills table organized by category: Data & ML | Cloud & DevOps | Backend | Frontend",
+        "Add a 'Learning in public' section with 2-3 bullet points of recent things learned or explored",
+        "Update the project table to include a one-line impact/result for each project (e.g. 'R²=0.68 on 100k records')",
+        "Add a 'Connect' section with clean icon links to LinkedIn, GitHub, and portfolio site",
+        "Improve the README header: add a tagline below the name that summarizes professional identity in one sentence",
+    ],
+}
 
 PATTERNS = {
     "JavaScript": ["README.md", "package.json", "src/*.js", "*.js", "tests/*.js", "test/*.js", ".github/workflows/*.yml"],
@@ -134,18 +370,20 @@ def collect_context(repo_dir, lang):
 # ---------------------------------------------------------------------------
 
 def build_prompt(repo_name, lang, description, context, improvement_type):
+    vision = VISIONS.get(repo_name, "a polished, real-world project that showcases professional engineering")
     return f"""You are making a real, meaningful improvement to a developer's GitHub project.
 
 Project: {repo_name} ({lang})
 Description: {description}
-Task: {improvement_type}
+Long-term vision: {vision}
+Task for this commit: {improvement_type}
 
 Current files (read carefully before writing):
 {context}
 
 Requirements:
 - Make ONE focused but MEANINGFUL change: 5-80 lines, in ONE file shown above (or one new test/utility file).
-- The change must be genuinely useful — a real feature, real test, real fix, or real documentation.
+- The change must be a genuine step toward the long-term vision — not cosmetic or trivial.
 - Only state facts visible in the files above. Never invent metrics, timings, data sources, versions, or behavior.
 - No placeholders, no TODOs left unimplemented, no mention of AI or automation.
 - Code must be syntactically valid and consistent with the existing style.
@@ -471,12 +709,15 @@ def main():
     while commits_made < COMMITS_PER_RUN and i < len(REPOS):
         idx = (start + i) % len(REPOS)
         repo_name, lang, description = REPOS[idx]
-        improvement_type = IMPROVEMENT_TYPES[(start + i) % len(IMPROVEMENT_TYPES)]
+        improvement_type = ""  # set below after repo is known
         i += 1
 
         if repo_name in attempted:
             continue
         attempted.add(repo_name)
+
+        repo_tasks = ROADMAP.get(repo_name, IMPROVEMENT_TYPES)
+        improvement_type = repo_tasks[(start + i - 1) % len(repo_tasks)]
 
         print(f"\n--- {repo_name} ({commits_made}/{COMMITS_PER_RUN} done) | {improvement_type} ---")
         try:
