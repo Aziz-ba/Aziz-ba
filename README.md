@@ -14,6 +14,10 @@
   <a href="mailto:azizbenayed.pro@gmail.com"><img src="https://img.shields.io/badge/Email-EA4335?style=flat-square&logo=gmail&logoColor=white" alt="Email"/></a>
 </p>
 
+<p align="center">
+  <img src="https://github-readme-stats.vercel.app/api?username=Aziz-ba&show_icons=true&hide_border=true&count_private=true&theme=default" alt="GitHub Stats" />
+</p>
+
 ---
 
 <details open>
