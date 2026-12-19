@@ -74,7 +74,7 @@
 - [**movie-review-sentiment**](https://github.com/Aziz-ba/movie-review-sentiment) - scrape every review of a film, run transformer sentiment, roll it up into a reputation score.
 
 **Engineering & DevOps**
-- [**rest-api-nodejs**](https://github.com/Aziz-ba/rest-api-nodejs) - JWT auth, bcrypt, ownership checks, pagination, 9 Jest tests, Swagger docs, Docker. [![CI](https://github.com/Aziz-ba/rest-api-nodejs/actions/workflows/ci.yml/badge.svg)](https://github.com/Aziz-ba/rest-api-nodejs/actions/workflows/ci.yml)
+- [**rest-api-nodejs**](https://github.com/Aziz-ba/rest-api-nodejs) - JWT auth, bcrypt, ownership checks, pagination, 18 Jest tests, Swagger docs, Docker. [![CI](https://github.com/Aziz-ba/rest-api-nodejs/actions/workflows/ci.yml/badge.svg)](https://github.com/Aziz-ba/rest-api-nodejs/actions/workflows/ci.yml)
 - [**infrastructure-as-code**](https://github.com/Aziz-ba/infrastructure-as-code) - AWS two-tier web stack with Terraform, GitHub Actions CI, hardened security groups.
 - [**iot-sensor-telemetry**](https://github.com/Aziz-ba/iot-sensor-telemetry) - ESP32 to MQTT to InfluxDB to Grafana, full stack runnable with no hardware.
 
@@ -144,7 +144,7 @@
 - [**movie-review-sentiment**](https://github.com/Aziz-ba/movie-review-sentiment) - scraping de critiques, analyse de sentiment par transformers, score de reputation global.
 
 **Ingenierie & DevOps**
-- [**rest-api-nodejs**](https://github.com/Aziz-ba/rest-api-nodejs) - Auth JWT, bcrypt, pagination, 9 tests Jest, Swagger, Docker. [![CI](https://github.com/Aziz-ba/rest-api-nodejs/actions/workflows/ci.yml/badge.svg)](https://github.com/Aziz-ba/rest-api-nodejs/actions/workflows/ci.yml)
+- [**rest-api-nodejs**](https://github.com/Aziz-ba/rest-api-nodejs) - Auth JWT, bcrypt, pagination, 18 tests Jest, Swagger, Docker. [![CI](https://github.com/Aziz-ba/rest-api-nodejs/actions/workflows/ci.yml/badge.svg)](https://github.com/Aziz-ba/rest-api-nodejs/actions/workflows/ci.yml)
 - [**infrastructure-as-code**](https://github.com/Aziz-ba/infrastructure-as-code) - Stack AWS avec Terraform, CI GitHub Actions, groupes de securite renforces.
 - [**iot-sensor-telemetry**](https://github.com/Aziz-ba/iot-sensor-telemetry) - ESP32 vers MQTT vers InfluxDB vers Grafana, stack complete sans materiel.
 
